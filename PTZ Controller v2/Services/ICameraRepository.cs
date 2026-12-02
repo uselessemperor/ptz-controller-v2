@@ -1,4 +1,4 @@
-﻿using PTZ_Controller_v2.Models;
+using PTZ_Controller_v2.Models;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -19,7 +19,15 @@ public interface ICameraRepository : IAsyncDisposable
 
     Task<CameraSettings> GetSettingsForCameraAsync(int cameraId);
 
-    Task<int> SaveCameraSettingsAsync(CameraSettings settings);
+    Task SaveImageSettingsAsync(CameraSettings settings);
+
+    Task SaveCameraSpeedAsync(int cameraId, bool pan, int speed);
+
+    Task SaveWhiteBalanceTrimsAsync(int cameraId, int red, int blue);
+
+    Task<List<ImagePreset>> GetImagePresetsAsync();
+
+    Task SaveImagePresetAsync(ImagePreset preset);
 
     Task<int> DeleteCameraSettingsAsync(int cameraId);
 }

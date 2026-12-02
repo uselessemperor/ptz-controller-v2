@@ -1,4 +1,4 @@
-﻿using PTZ_Controller_v2.Models;
+using PTZ_Controller_v2.Models;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -41,4 +41,9 @@ public interface ICameraControlProtocol : IAsyncDisposable
     Task SetWhiteBalanceModeAsync(
         WhiteBalanceMode whiteBalanceMode,
         CancellationToken cancellationToken = default);
+    Task TriggerOnePushWhiteBalanceAsync(CancellationToken cancellationToken = default);
+    Task SetRedGainAsync(byte level, CancellationToken cancellationToken = default);
+    Task SetBlueGainAsync(byte level, CancellationToken cancellationToken = default);
+    Task SetBrightnessAsync(byte level, CancellationToken cancellationToken = default);
+    Task SetSaturationAsync(byte level, CancellationToken cancellationToken = default);
 }

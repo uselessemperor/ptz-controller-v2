@@ -79,11 +79,22 @@
                     <Border Background="#05070A"
                             CornerRadius="12">
 
-                        <MediaPlayerElement x:Name="PreviewPlayer"
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition x:Name="TargetPreviewColumn" Width="0"/>
+                            </Grid.ColumnDefinitions>
+                            <MediaPlayerElement x:Name="PreviewPlayer"
                                             AreTransportControlsEnabled="False"
                                             AutoPlay="False"
                                             HorizontalAlignment="Stretch"
                                             VerticalAlignment="Stretch"/>
+                            <Grid Grid.Column="1" x:Name="TargetPreviewPanel" Visibility="Collapsed">
+                                <MediaPlayerElement x:Name="TargetPreviewPlayer"/>
+                                <TextBlock x:Name="TargetPreviewMessage" HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </Grid>
+                        </Grid>
                     </Border>
 
                     <Grid Grid.Row="1"
@@ -98,6 +109,7 @@
                             <TextBlock Text="VIDEO PREVIEW"
                                        Style="{StaticResource SectionTitleStyle}"/>
 
+                            <TextBlock x:Name="ReferencePreviewLabel" Visibility="Collapsed" Style="{StaticResource DetailLabelStyle}"/>
                             <TextBlock x:Name="VideoStreamTextBlock"
                                        Style="{StaticResource DetailLabelStyle}"
                                        TextWrapping="Wrap"/>
@@ -112,11 +124,10 @@
             </Border>
 
             <!-- Right Controls -->
-            <!-- Right Controls -->
            <TabView Grid.Column="1"
          Style="{StaticResource DarkTabViewStyle}"
          IsAddTabButtonVisible="False"
-         CanDragTabs="False" TabWidthMode="Equal">
+         CanDragTabs="False" TabWidthMode="Equal" SelectionChanged="CameraTab_SelectionChanged">
 
                 <!-- PTZ TAB -->
                 <TabViewItem Header="PTZ"
@@ -263,96 +274,116 @@
                     </Grid>
                 </TabViewItem>
 
-                <!-- IMAGE SETTINGS TAB -->
-                <TabViewItem Header="Image"
-             IsClosable="False" Style="{StaticResource DarkTabViewItemStyle}">
-
-                    <Grid Padding="0,8,0,0">
-
+                <TabViewItem Header="Image" IsClosable="False" Style="{StaticResource DarkTabViewItemStyle}">
+                    <ScrollViewer Padding="0,8,0,0">
                         <Border Style="{StaticResource CompactCameraCardStyle}">
-                            <StackPanel Spacing="16">
-
-                                <TextBlock Text="IMAGE SETTINGS"
-                           Style="{StaticResource SectionTitleStyle}"/>
-
-                                <Grid ColumnSpacing="18">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition/>
-                                        <ColumnDefinition/>
-                                    </Grid.ColumnDefinitions>
-
-                                    <!-- Exposure -->
-                                    <StackPanel Spacing="10">
-
-                                        <TextBlock Text="EXPOSURE"
-                                   Style="{StaticResource LabelStyle}"/>
-
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Text="Mode"
-                                       Style="{StaticResource DetailLabelStyle}"/>
-
-                                            <ComboBox x:Name="ExposureModeComboBox"
-                                      MinWidth="180"
-                                      SelectionChanged="ExposureModeComboBox_SelectionChanged">
+                            <ContentControl x:Name="ImageControls" HorizontalContentAlignment="Stretch" IsEnabled="False">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="IMAGE SETTINGS" Style="{StaticResource SectionTitleStyle}"/>
+                                    <ComboBox x:Name="WhiteBalanceModeComboBox" Header="White balance"
+                                              SelectionChanged="ImageMode_SelectionChanged">
+                                        <ComboBoxItem Content="Auto"/>
+                                        <ComboBoxItem Content="Indoor"/>
+                                        <ComboBoxItem Content="Outdoor"/>
+                                        <ComboBoxItem Content="OnePush"/>
+                                        <ComboBoxItem Content="Manual"/>
+                                    </ComboBox>
+                                    <StackPanel x:Name="ManualColorControls" Spacing="8">
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Slider x:Name="RedGainSlider" Header="Red gain" Maximum="255"
+                                                    ValueChanged="ColorSlider_ValueChanged"/>
+                                            <NumberBox x:Name="RedGainBox" Grid.Column="1" Header="Red gain value"
+                                                       Minimum="0" Maximum="255" SpinButtonPlacementMode="Compact"
+                                                       ValueChanged="ColorNumber_ValueChanged"/>
+                                        </Grid>
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Slider x:Name="BlueGainSlider" Header="Blue gain" Maximum="255"
+                                                    ValueChanged="ColorSlider_ValueChanged"/>
+                                            <NumberBox x:Name="BlueGainBox" Grid.Column="1" Header="Blue gain value"
+                                                       Minimum="0" Maximum="255" SpinButtonPlacementMode="Compact"
+                                                       ValueChanged="ColorNumber_ValueChanged"/>
+                                        </Grid>
+                                    </StackPanel>
+                                    <Button x:Name="OnePushButton" Content="Measure white balance"
+                                            Style="{StaticResource DarkButtonStyle}" Click="OnePush_Click"/>
+                                    <Expander Header="Exposure" HorizontalAlignment="Stretch">
+                                        <StackPanel Spacing="8">
+                                            <ComboBox x:Name="ExposureModeComboBox" Header="Exposure mode"
+                                                      SelectionChanged="ImageMode_SelectionChanged">
                                                 <ComboBoxItem Content="FullAuto"/>
                                                 <ComboBoxItem Content="Manual"/>
                                                 <ComboBoxItem Content="ShutterPriority"/>
                                                 <ComboBoxItem Content="IrisPriority"/>
+                                                <ComboBoxItem Content="Bright"/>
                                             </ComboBox>
+                                            <Slider x:Name="GainSlider" Header="Gain" Maximum="15"/>
                                         </StackPanel>
-
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Text="Gain"
-                                       Style="{StaticResource DetailLabelStyle}"/>
-
-                                            <Slider x:Name="GainSlider"
-                                    Minimum="0"
-                                    Maximum="15"
-                                    Value="0"
-                                    ValueChanged="GainSlider_ValueChanged"/>
-
-                                            <TextBlock x:Name="GainValueTextBlock"
-                                       Text="Gain: 0"
-                                       Style="{StaticResource DetailValueStyle}"/>
+                                    </Expander>
+                                    <Expander Header="Picture" HorizontalAlignment="Stretch">
+                                        <StackPanel Spacing="8">
+                                            <NumberBox x:Name="BrightnessBox" Header="Brightness (Bright exposure mode)"
+                                                       Minimum="0" Maximum="31" SpinButtonPlacementMode="Compact"/>
+                                            <NumberBox x:Name="SaturationBox" Header="Saturation"
+                                                       Minimum="0" Maximum="14" SpinButtonPlacementMode="Compact"/>
+                                            <TextBlock Text="Blank values leave the camera setting alone."
+                                                       Style="{StaticResource DetailLabelStyle}" TextWrapping="Wrap"/>
                                         </StackPanel>
-
-                                    </StackPanel>
-
-                                    <!-- White Balance -->
-                                    <StackPanel Grid.Column="1"
-                                Spacing="10">
-
-                                        <TextBlock Text="WHITE BALANCE"
-                                   Style="{StaticResource LabelStyle}"/>
-
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Text="Mode"
-                                       Style="{StaticResource DetailLabelStyle}"/>
-
-                                            <ComboBox x:Name="WhiteBalanceModeComboBox"
-                                      MinWidth="180"
-                                      SelectionChanged="WhiteBalanceModeComboBox_SelectionChanged">
-                                                <ComboBoxItem Content="Auto"/>
-                                                <ComboBoxItem Content="Indoor"/>
-                                                <ComboBoxItem Content="Outdoor"/>
-                                                <ComboBoxItem Content="OnePush"/>
-                                                <ComboBoxItem Content="Manual"/>
-                                            </ComboBox>
-                                        </StackPanel>
-
-                                        <CheckBox x:Name="AutoWhiteBalanceCheckBox"
-                                  Content="Auto White Balance"
-                                  Foreground="{StaticResource WhiteTextBrush}"
-                                  Checked="AutoWhiteBalanceCheckBox_Checked"
-                                  Unchecked="AutoWhiteBalanceCheckBox_Unchecked"/>
-
-                                    </StackPanel>
-                                </Grid>
-
-                            </StackPanel>
+                                    </Expander>
+                                    <Button Content="Apply image settings" Style="{StaticResource PrimaryButtonStyle}"
+                                            Click="ApplyImage_Click"/>
+                                    <TextBlock x:Name="ImageStatus" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </ContentControl>
                         </Border>
+                    </ScrollViewer>
+                </TabViewItem>
 
-                    </Grid>
+                <TabViewItem x:Name="MatchTab" Header="Match" IsClosable="False" Style="{StaticResource DarkTabViewItemStyle}">
+                    <ScrollViewer Padding="0,8,0,0">
+                        <Border Style="{StaticResource CompactCameraCardStyle}">
+                            <ContentControl x:Name="MatchControls" HorizontalContentAlignment="Stretch">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="MATCH CAMERAS" Style="{StaticResource SectionTitleStyle}"/>
+                                    <TextBlock x:Name="ReferenceLabel" TextWrapping="Wrap"/>
+                                    <ComboBox x:Name="PresetPicker" Header="Settings source" DisplayMemberPath="Name"
+                                              HorizontalAlignment="Stretch"/>
+                                    <TextBlock Text="Target cameras" Style="{StaticResource LabelStyle}"/>
+                                    <StackPanel x:Name="TargetList"/>
+                                    <ComboBox x:Name="TargetPicker" Header="Compare preview" DisplayMemberPath="CameraName"
+                                              HorizontalAlignment="Stretch" SelectionChanged="TargetPicker_SelectionChanged"/>
+                                    <ContentControl x:Name="TrimControls" HorizontalContentAlignment="Stretch" IsEnabled="False">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="Manual white balance trims for the preview target"
+                                                       Style="{StaticResource DetailLabelStyle}" TextWrapping="Wrap"/>
+                                            <NumberBox x:Name="RedTrimBox" Header="Red gain offset" Minimum="-255" Maximum="255"
+                                                       SpinButtonPlacementMode="Compact"/>
+                                            <NumberBox x:Name="BlueTrimBox" Header="Blue gain offset" Minimum="-255" Maximum="255"
+                                                       SpinButtonPlacementMode="Compact"/>
+                                            <Button Content="Save target trims" Style="{StaticResource DarkButtonStyle}"
+                                                    Click="SaveTrims_Click"/>
+                                        </StackPanel>
+                                    </ContentControl>
+                                    <CheckBox x:Name="CopyWhiteBalance" Content="White balance" IsChecked="True"/>
+                                    <CheckBox x:Name="CopyExposure" Content="Exposure"/>
+                                    <CheckBox x:Name="CopyPicture" Content="Picture"/>
+                                    <Button Content="Apply to selected cameras" Style="{StaticResource PrimaryButtonStyle}"
+                                            Click="MatchImage_Click"/>
+                                    <TextBox x:Name="PresetName" Header="Preset name"/>
+                                    <Button Content="Save reference as preset" Style="{StaticResource DarkButtonStyle}"
+                                            Click="SavePreset_Click"/>
+                                    <TextBlock x:Name="MatchStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                                </StackPanel>
+                            </ContentControl>
+                        </Border>
+                    </ScrollViewer>
                 </TabViewItem>
 
                 <!-- FUTURE TRACKING TAB -->

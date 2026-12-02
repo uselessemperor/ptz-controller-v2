@@ -1,4 +1,4 @@
-﻿using PTZ_Controller_v2.Models;
+using PTZ_Controller_v2.Models;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -84,7 +84,7 @@ public sealed class ViscaCameraControlProtocol : ICameraControlProtocol
         ExposureMode exposureMode,
         CancellationToken cancellationToken = default)
     {
-        return _client.SendCommandAsync(
+        return _client.SendConfirmedCommandAsync(
             new byte[] { 0x81, 0x01, 0x04, 0x39, (byte)exposureMode, 0xFF },
             cancellationToken);
     }
@@ -96,7 +96,7 @@ public sealed class ViscaCameraControlProtocol : ICameraControlProtocol
         if (level > 0x0F)
             level = 0x0F;
 
-        return _client.SendCommandAsync(
+        return _client.SendConfirmedCommandAsync(
             new byte[]
             {
                 0x81, 0x01, 0x04, 0x4C,
@@ -110,8 +110,34 @@ public sealed class ViscaCameraControlProtocol : ICameraControlProtocol
         WhiteBalanceMode whiteBalanceMode,
         CancellationToken cancellationToken = default)
     {
-        return _client.SendCommandAsync(
-            new byte[] { 0x81, 0x01, 0x04, 0x35, (byte)whiteBalanceMode, 0xFF },
+        // Keep the existing SQLite enum values. On the wire, 0x04 is ATW and 0x05 is Manual.
+        var mode = whiteBalanceMode == WhiteBalanceMode.Manual ? (byte)0x05 : (byte)whiteBalanceMode;
+        return _client.SendConfirmedCommandAsync(
+            new byte[] { 0x81, 0x01, 0x04, 0x35, mode, 0xFF },
+            cancellationToken);
+    }
+
+    public Task TriggerOnePushWhiteBalanceAsync(CancellationToken cancellationToken = default)
+    {
+        return _client.SendConfirmedCommandAsync(new byte[] { 0x81, 0x01, 0x04, 0x10, 0x05, 0xFF }, cancellationToken);
+    }
+
+    public Task SetRedGainAsync(byte level, CancellationToken cancellationToken = default)
+        => SendImageLevelAsync(0x43, level, cancellationToken);
+
+    public Task SetBlueGainAsync(byte level, CancellationToken cancellationToken = default)
+        => SendImageLevelAsync(0x44, level, cancellationToken);
+
+    public Task SetBrightnessAsync(byte level, CancellationToken cancellationToken = default)
+        => SendImageLevelAsync(0x4D, level, cancellationToken);
+
+    public Task SetSaturationAsync(byte level, CancellationToken cancellationToken = default)
+        => SendImageLevelAsync(0x49, level, cancellationToken);
+
+    private Task SendImageLevelAsync(byte command, byte level, CancellationToken cancellationToken)
+    {
+        return _client.SendConfirmedCommandAsync(
+            new byte[] { 0x81, 0x01, 0x04, command, 0x00, 0x00, (byte)(level >> 4), (byte)(level & 0x0F), 0xFF },
             cancellationToken);
     }
 

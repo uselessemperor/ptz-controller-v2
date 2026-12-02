@@ -42,9 +42,10 @@ public sealed partial class CameraControlWindow : Window
     private async Task InitializeAsync()
     {
         await LoadCameraSettingsAsync();
-        await InitializePreviewAsync();
+        if (!_imageClosed)
+            InitializePreview();
     }
-    private async Task InitializePreviewAsync()
+    private void InitializePreview()
     {
         try
         {
@@ -53,8 +54,6 @@ public sealed partial class CameraControlWindow : Window
                 SetStatus("No preview stream URL configured for this camera.");
                 return;
             }
-
-            await Task.Run(() => { });
 
             _mediaPlayer?.Dispose();
             _mediaPlayer = new MediaPlayer();
@@ -71,25 +70,23 @@ public sealed partial class CameraControlWindow : Window
         }
     }
 
-    private async void ReloadPreview_Click(object sender, RoutedEventArgs e)
+    private void ReloadPreview_Click(object sender, RoutedEventArgs e)
     {
-        await InitializePreviewAsync();
+        InitializePreview();
     }
 
     private async Task LoadCameraSettingsAsync()
     {
         try
         {
-            _settings = await _services.CameraRepository.GetSettingsForCameraAsync(_camera.Id);
+            var settings = await _services.CameraRepository.GetSettingsForCameraAsync(_camera.Id);
+            if (_imageClosed)
+                return;
 
-            PanSpeedSlider.Value = _settings.PanSpeed;
-            TiltSpeedSlider.Value = _settings.TiltSpeed;
-            GainSlider.Value = _settings.Gain;
-
-            SetExposureComboBox(_settings.ExposureMode);
-            SetWhiteBalanceComboBox(_settings.WhiteBalanceMode);
-
-            AutoWhiteBalanceCheckBox.IsChecked = _settings.AutoWhiteBalanceEnabled;
+            PanSpeedSlider.Value = settings.PanSpeed;
+            TiltSpeedSlider.Value = settings.TiltSpeed;
+            _settings = settings;
+            LoadImageControls();
 
             SetStatus("Camera settings loaded.");
 
@@ -203,99 +200,12 @@ public sealed partial class CameraControlWindow : Window
             "Zoom stopped.");
     }
 
-    private async void ExposureModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_settings == null)
-            return;
-
-        var modeText = GetSelectedComboBoxText(ExposureModeComboBox);
-
-        if (!Enum.TryParse<ExposureMode>(modeText, out var exposureMode))
-            return;
-
-        _settings.ExposureMode = exposureMode;
-        await _services.CameraRepository.SaveCameraSettingsAsync(_settings);
-
-        await ExecuteCameraCommandAsync(
-            () => _cameraControl.SetExposureModeAsync(exposureMode),
-            $"Exposure mode set to {exposureMode}.");
-    }
-
-    private async void GainSlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
-    {
-        if (_settings == null || GainValueTextBlock == null)
-            return;
-
-        var gain = (int)Math.Round(e.NewValue);
-
-        GainValueTextBlock.Text = $"Gain: {gain}";
-
-        _settings.Gain = gain;
-        await _services.CameraRepository.SaveCameraSettingsAsync(_settings);
-
-        await ExecuteCameraCommandAsync(
-            () => _cameraControl.SetGainAsync((byte)gain),
-            $"Gain set to {gain}.");
-    }
-
-    private async void WhiteBalanceModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_settings == null)
-            return;
-
-        var modeText = GetSelectedComboBoxText(WhiteBalanceModeComboBox);
-
-        if (!Enum.TryParse<WhiteBalanceMode>(modeText, out var whiteBalanceMode))
-            return;
-
-        _settings.WhiteBalanceMode = whiteBalanceMode;
-        _settings.AutoWhiteBalanceEnabled = whiteBalanceMode == WhiteBalanceMode.Auto;
-
-        AutoWhiteBalanceCheckBox.IsChecked = _settings.AutoWhiteBalanceEnabled;
-
-        await _services.CameraRepository.SaveCameraSettingsAsync(_settings);
-
-        await ExecuteCameraCommandAsync(
-            () => _cameraControl.SetWhiteBalanceModeAsync(whiteBalanceMode),
-            $"White balance mode set to {whiteBalanceMode}.");
-    }
-
-    private async void AutoWhiteBalanceCheckBox_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_settings == null)
-            return;
-
-        _settings.AutoWhiteBalanceEnabled = true;
-        _settings.WhiteBalanceMode = WhiteBalanceMode.Auto;
-
-        SetWhiteBalanceComboBox(WhiteBalanceMode.Auto);
-
-        await _services.CameraRepository.SaveCameraSettingsAsync(_settings);
-
-        await ExecuteCameraCommandAsync(
-            () => _cameraControl.SetWhiteBalanceModeAsync(WhiteBalanceMode.Auto),
-            "Auto white balance enabled.");
-    }
-
-    private async void AutoWhiteBalanceCheckBox_Unchecked(object sender, RoutedEventArgs e)
-    {
-        if (_settings == null)
-            return;
-
-        _settings.AutoWhiteBalanceEnabled = false;
-
-        await _services.CameraRepository.SaveCameraSettingsAsync(_settings);
-
-        SetStatus("Auto white balance disabled. Select a manual white balance mode.");
-    }
-
     private async void PanSpeedSlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
     {
         if (_settings == null)
             return;
 
-        _settings.PanSpeed = (int)Math.Round(e.NewValue);
-        await _services.CameraRepository.SaveCameraSettingsAsync(_settings);
+        await _services.CameraRepository.SaveCameraSpeedAsync(_camera.Id, pan: true, (int)Math.Round(e.NewValue));
     }
 
     private async void TiltSpeedSlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
@@ -303,8 +213,7 @@ public sealed partial class CameraControlWindow : Window
         if (_settings == null)
             return;
 
-        _settings.TiltSpeed = (int)Math.Round(e.NewValue);
-        await _services.CameraRepository.SaveCameraSettingsAsync(_settings);
+        await _services.CameraRepository.SaveCameraSpeedAsync(_camera.Id, pan: false, (int)Math.Round(e.NewValue));
     }
 
     private async Task ExecuteCameraCommandAsync(Func<Task> command, string successMessage)
@@ -377,6 +286,8 @@ public sealed partial class CameraControlWindow : Window
 
     private async void Window_Closed(object sender, WindowEventArgs args)
     {
+        CloseImageSettings();
+        _mediaPlayer?.Dispose();
         await _cameraControl.DisposeAsync();
     }
     private async void UpLeft_Click(object sender, RoutedEventArgs e)

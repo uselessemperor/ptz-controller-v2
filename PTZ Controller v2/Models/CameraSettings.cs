@@ -1,4 +1,4 @@
-﻿using SQLite;
+using SQLite;
 
 namespace PTZ_Controller_v2.Models;
 
@@ -17,6 +17,14 @@ public class CameraSettings
     public bool AutoWhiteBalanceEnabled { get; set; } = true;
 
     public int Gain { get; set; } = 0;
+
+    public int? RedGain { get; set; }
+    public int? BlueGain { get; set; }
+    public int? Brightness { get; set; }
+    public int? Saturation { get; set; }
+
+    public int RedGainTrim { get; set; }
+    public int BlueGainTrim { get; set; }
 
     public int CurrentZoom { get; set; } = 0;
 

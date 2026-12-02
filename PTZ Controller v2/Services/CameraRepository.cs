@@ -1,4 +1,4 @@
-﻿using PTZ_Controller_v2.Models;
+using PTZ_Controller_v2.Models;
 using SQLite;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -22,6 +22,8 @@ public sealed class CameraRepository : ICameraRepository
 
         await _database.CreateTableAsync<Camera>();
         await _database.CreateTableAsync<CameraSettings>();
+
+        await _database.CreateTableAsync<ImagePreset>();
 
         _initialized = true;
     }
@@ -108,14 +110,33 @@ public sealed class CameraRepository : ICameraRepository
         return settings;
     }
 
-    public async Task<int> SaveCameraSettingsAsync(CameraSettings settings)
+    public async Task SaveImageSettingsAsync(CameraSettings settings)
     {
         await InitializeAsync();
+        await _database.ExecuteAsync(
+            """
+            UPDATE CameraSettings SET ExposureMode = ?, WhiteBalanceMode = ?, AutoWhiteBalanceEnabled = ?,
+                Gain = ?, RedGain = ?, BlueGain = ?, Brightness = ?, Saturation = ?
+            WHERE Id = ?
+            """,
+            settings.ExposureMode, settings.WhiteBalanceMode, settings.AutoWhiteBalanceEnabled,
+            settings.Gain, settings.RedGain, settings.BlueGain, settings.Brightness, settings.Saturation, settings.Id);
+    }
 
-        if (settings.Id == 0)
-            return await _database.InsertAsync(settings);
+    public async Task SaveCameraSpeedAsync(int cameraId, bool pan, int speed)
+    {
+        await InitializeAsync();
+        var statement = pan
+            ? "UPDATE CameraSettings SET PanSpeed = ? WHERE CameraId = ?"
+            : "UPDATE CameraSettings SET TiltSpeed = ? WHERE CameraId = ?";
+        await _database.ExecuteAsync(statement, speed, cameraId);
+    }
 
-        return await _database.UpdateAsync(settings);
+    public async Task SaveWhiteBalanceTrimsAsync(int cameraId, int red, int blue)
+    {
+        await InitializeAsync();
+        await _database.ExecuteAsync(
+            "UPDATE CameraSettings SET RedGainTrim = ?, BlueGainTrim = ? WHERE CameraId = ?", red, blue, cameraId);
     }
 
     public async Task<int> DeleteCameraSettingsAsync(int cameraId)
@@ -135,6 +156,18 @@ public sealed class CameraRepository : ICameraRepository
         }
 
         return deleteCount;
+    }
+
+    public async Task<List<ImagePreset>> GetImagePresetsAsync()
+    {
+        await InitializeAsync();
+        return await _database.Table<ImagePreset>().OrderBy(preset => preset.Name).ToListAsync();
+    }
+
+    public async Task SaveImagePresetAsync(ImagePreset preset)
+    {
+        await InitializeAsync();
+        await _database.InsertOrReplaceAsync(preset);
     }
 
     public async ValueTask DisposeAsync()
